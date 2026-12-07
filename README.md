@@ -8,6 +8,10 @@
 - **离线可用**：识别（sherpa-onnx）与翻译（opus-mt）都在设备上运行；可选填入自己的云端大模型 API（豆包/火山方舟、DeepSeek、通义等 OpenAI 兼容接口），失败时自动回退离线。
 - **投屏大字幕**：一键全屏大字，适合投影仪。
 
+| 电脑（课堂主讲） | 手机（本机同传） | 学生手机网页 |
+|---|---|---|
+| <img src="docs/app-desktop-host.png" width="420"> | <img src="docs/app-phone.png" width="200"> | <img src="docs/listener-phone.png" width="200"> |
+
 ## 平台
 
 | 平台 | 产物 | 说明 |

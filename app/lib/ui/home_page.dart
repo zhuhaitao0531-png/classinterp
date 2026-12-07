@@ -23,8 +23,17 @@ enum Mode { solo, host, join }
 class HomePage extends StatefulWidget {
   final AppSettings settings;
   final VoidCallback onThemeChanged;
-  const HomePage(
-      {super.key, required this.settings, required this.onThemeChanged});
+
+  /// Screenshots/tests only: show these captions and skip loading the engine.
+  final List<Segment>? previewSegments;
+  final Mode previewMode;
+  const HomePage({
+    super.key,
+    required this.settings,
+    required this.onThemeChanged,
+    this.previewSegments,
+    this.previewMode = Mode.solo,
+  });
   @override
   State<HomePage> createState() => _HomePageState();
 }
@@ -73,7 +82,18 @@ class _HomePageState extends State<HomePage> {
       if (!_scroll.hasClients) return;
       _follow = _scroll.position.pixels >= _scroll.position.maxScrollExtent - 120;
     });
-    _tts.awaitSpeakCompletion(true);
+    final preview = widget.previewSegments;
+    if (preview != null) {
+      _modelsDir = 'preview';
+      _mode = widget.previewMode;
+      _segs.addAll(preview);
+      for (final p in preview) {
+        _byId[p.id] = p;
+      }
+      if (_mode == Mode.host) _roomUrl = 'http://192.168.1.20:8765/';
+      return;
+    }
+    _tts.awaitSpeakCompletion(true).catchError((_) => null);
     SharedPreferences.getInstance().then((sp) =>
         setState(() => _recent = sp.getStringList('recentRooms') ?? []));
     _prepare();
@@ -339,20 +359,46 @@ class _HomePageState extends State<HomePage> {
               style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
         ]),
         const Spacer(),
-        _iconBtn(Icons.text_decrease_rounded, '字号 -', () => _font(-2)),
-        _iconBtn(Icons.text_increase_rounded, '字号 +', () => _font(2)),
+        // Phones: only the read-aloud toggle stays visible; the rest goes
+        // into an overflow menu so the bar never overflows.
+        if (MediaQuery.sizeOf(context).width >= 560) ...[
+          _iconBtn(Icons.text_decrease_rounded, '字号 -', () => _font(-2)),
+          _iconBtn(Icons.text_increase_rounded, '字号 +', () => _font(2)),
+        ],
         _iconBtn(s.speak ? Icons.volume_up_rounded : Icons.volume_off_rounded,
             s.speak ? '关闭朗读' : '朗读译文', () {
           setState(() => s.speak = !s.speak);
           if (!s.speak) _tts.stop();
           s.save();
         }, active: s.speak),
-        if (_mode != Mode.join && _segs.isNotEmpty)
-          _iconBtn(Icons.fit_screen_rounded, '投屏大字幕', _openProjector),
-        _iconBtn(Icons.tune_rounded, '设置', _openSettings),
+        if (MediaQuery.sizeOf(context).width >= 560) ...[
+          if (_mode != Mode.join && _segs.isNotEmpty)
+            _iconBtn(Icons.fit_screen_rounded, '投屏大字幕', _openProjector),
+          _iconBtn(Icons.tune_rounded, '设置', _openSettings),
+        ] else
+          _moreMenu(),
       ]),
     );
   }
+
+  Widget _moreMenu() => PopupMenuButton<String>(
+        tooltip: '更多',
+        icon: const Icon(Icons.more_vert_rounded),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        onSelected: (v) => switch (v) {
+          'bigger' => _font(2),
+          'smaller' => _font(-2),
+          'projector' => _openProjector(),
+          _ => _openSettings(),
+        },
+        itemBuilder: (_) => [
+          const PopupMenuItem(value: 'bigger', child: ListTile(leading: Icon(Icons.text_increase_rounded), title: Text('字号放大'), dense: true)),
+          const PopupMenuItem(value: 'smaller', child: ListTile(leading: Icon(Icons.text_decrease_rounded), title: Text('字号缩小'), dense: true)),
+          if (_mode != Mode.join && _segs.isNotEmpty)
+            const PopupMenuItem(value: 'projector', child: ListTile(leading: Icon(Icons.fit_screen_rounded), title: Text('投屏大字幕'), dense: true)),
+          const PopupMenuItem(value: 'settings', child: ListTile(leading: Icon(Icons.tune_rounded), title: Text('设置'), dense: true)),
+        ],
+      );
 
   Widget _iconBtn(IconData i, String tip, VoidCallback f, {bool active = false}) =>
       IconButton(
@@ -547,7 +593,7 @@ class _HomePageState extends State<HomePage> {
       crossAxisAlignment: compact ? CrossAxisAlignment.start : CrossAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('房间 ${_server?.code ?? ''}',
+        Text('房间 ${_server?.code ?? '4321'}',
             style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: 1)),
         const SizedBox(height: 2),
         Text('学生扫码，即可在手机上看字幕', style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
