@@ -29,7 +29,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   Win32Window::Size size(1180, 780);
   // App name (ClassInterp, in Chinese) as escapes: MSVC reads source in the
   // system code page, so non-ASCII literals turn into mojibake.
-  if (!window.Create(L"课堂同传", origin, size)) {
+  if (!window.Create(L"\u8bfe\u5802\u540c\u4f20", origin, size)) {
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);
