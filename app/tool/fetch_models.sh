@@ -8,6 +8,8 @@ get() { mkdir -p "$(dirname "$2")"; [ -s "$2" ] || curl -fL --retry 4 -o "$2" "$
 for f in encoder-epoch-99-avg-1.int8.onnx decoder-epoch-99-avg-1.int8.onnx joiner-epoch-99-avg-1.int8.onnx tokens.txt; do
   get "$ASR" "asr-zh-en/$f" "$f"
 done
+SV=csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17
+for f in model.int8.onnx tokens.txt; do get "$SV" "sensevoice/$f" "$f"; done
 for d in zh-en en-zh; do
   get "Xenova/opus-mt-$d" "mt-$d/encoder_model_quantized.onnx" onnx/encoder_model_quantized.onnx
   get "Xenova/opus-mt-$d" "mt-$d/decoder_model_merged_quantized.onnx" onnx/decoder_model_merged_quantized.onnx

@@ -17,7 +17,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
       - uses: actions/cache@v4
-        with: { path: app/assets/models, key: models-v1 }
+        with: { path: app/assets/models, key: models-v2 }
       - run: bash tool/fetch_models.sh
       - run: flutter pub get
       - run: flutter analyze
@@ -34,7 +34,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
       - uses: actions/cache@v4
-        with: { path: app/assets/models, key: models-v1 }
+        with: { path: app/assets/models, key: models-v2 }
       - run: bash tool/fetch_models.sh
       - run: flutter build apk --release
       - run: mv build/app/outputs/flutter-apk/app-release.apk ClassInterp-android.apk
@@ -51,7 +51,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
       - uses: actions/cache@v4
-        with: { path: app/assets/models, key: models-v1 }
+        with: { path: app/assets/models, key: models-v2 }
       - run: bash tool/fetch_models.sh
       - run: flutter build macos --release
       - name: Verify both CPU architectures
@@ -76,7 +76,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
       - uses: actions/cache@v4
-        with: { path: app/assets/models, key: models-v1 }
+        with: { path: app/assets/models, key: models-v2 }
       - run: bash tool/fetch_models.sh
         shell: bash
       - run: flutter build windows --release
@@ -95,6 +95,6 @@ jobs:
       - uses: subosito/flutter-action@v2
         with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
       - uses: actions/cache@v4
-        with: { path: app/assets/models, key: models-v1 }
+        with: { path: app/assets/models, key: models-v2 }
       - run: bash tool/fetch_models.sh
       - run: flutter build ios --release --no-codesign

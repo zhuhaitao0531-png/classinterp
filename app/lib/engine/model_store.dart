@@ -7,12 +7,14 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 class ModelStore {
-  static const version = 1;
+  static const version = 2;
   static const files = <String>[
     'asr-zh-en/encoder-epoch-99-avg-1.int8.onnx',
     'asr-zh-en/decoder-epoch-99-avg-1.int8.onnx',
     'asr-zh-en/joiner-epoch-99-avg-1.int8.onnx',
     'asr-zh-en/tokens.txt',
+    'sensevoice/model.int8.onnx',
+    'sensevoice/tokens.txt',
     'mt-zh-en/encoder_model_quantized.onnx',
     'mt-zh-en/decoder_model_merged_quantized.onnx',
     'mt-zh-en/tokenizer.json',

@@ -6,6 +6,7 @@ $dst = Join-Path $PSScriptRoot "..\assets\models"
 $files = @(
   'asr-zh-en\encoder-epoch-99-avg-1.int8.onnx', 'asr-zh-en\decoder-epoch-99-avg-1.int8.onnx',
   'asr-zh-en\joiner-epoch-99-avg-1.int8.onnx', 'asr-zh-en\tokens.txt',
+  'sensevoice\model.int8.onnx', 'sensevoice\tokens.txt',
   'mt-zh-en\encoder_model_quantized.onnx', 'mt-zh-en\decoder_model_merged_quantized.onnx', 'mt-zh-en\tokenizer.json',
   'mt-en-zh\encoder_model_quantized.onnx', 'mt-en-zh\decoder_model_merged_quantized.onnx', 'mt-en-zh\tokenizer.json')
 foreach ($f in $files) {

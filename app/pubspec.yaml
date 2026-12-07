@@ -75,6 +75,7 @@ flutter:
   # Offline models (copied from ../models by tool/sync_models.ps1, not in git)
   assets:
     - assets/models/asr-zh-en/
+    - assets/models/sensevoice/
     - assets/models/mt-zh-en/
     - assets/models/mt-en-zh/
 

@@ -31,7 +31,7 @@ void main() {
     test('worker transcribes real speech (farField=$farField), UI thread stays free',
         () async {
       final w = await AsrWorker.spawn(
-          AsrWorkerConfig(modelDir: modelDir, farField: farField, pauseSec: 0.8,
+          AsrWorkerConfig(modelDir: modelDir, refineDir: 'assets/models/sensevoice', farField: farField, pauseSec: 0.8,
               nativeLibDir: Platform.environment['SHERPA_LIB_DIR']));
       final finals = <String>[];
       final sub = w.updates.listen((AsrUpdate u) {
@@ -51,7 +51,7 @@ void main() {
 
       final sw = Stopwatch()..start();
       var audioMs = 0;
-      for (final n in [0, 1, 2, 3]) {
+      for (final n in ['0', '1', '2', '3', 'en1', 'en3']) {
         final pcm = pcmOf('test/fixtures/$n.wav');
         final silence = Uint8List(16000 * 2 * 3 ~/ 2); // 1.5 s → endpoint
         final all = Uint8List.fromList([...pcm, ...silence]);
@@ -72,7 +72,9 @@ void main() {
       // ignore: avoid_print
       print('farField=$farField audio=${audioMs}ms wall=${sw.elapsedMilliseconds}ms '
           'maxUiGap=${maxGap}ms\n  ${finals.join('\n  ')}');
-      expect(finals.length, greaterThanOrEqualTo(4));
+      expect(finals.length, greaterThanOrEqualTo(6));
+      expect(finals.join(' '), contains('gradient descent'));
+      expect(finals.join(' '), contains('submit it on time'));
       expect(finals.join(' '), isNotEmpty);
       expect(maxGap, lessThan(120), reason: 'UI isolate was blocked');
     }, timeout: const Timeout(Duration(minutes: 3)), skip: enabled ? false : 'set SHERPA_TEST=1');

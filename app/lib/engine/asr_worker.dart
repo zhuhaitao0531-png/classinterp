@@ -11,6 +11,9 @@ import 'audio_front.dart';
 
 class AsrWorkerConfig {
   final String modelDir;
+
+  /// SenseVoice model dir for the accurate second pass (null = draft only).
+  final String? refineDir;
   final double pauseSec;
   final bool farField;
   final double maxGainDb;
@@ -24,6 +27,7 @@ class AsrWorkerConfig {
   const AsrWorkerConfig({
     this.nativeLibDir,
     required this.modelDir,
+    this.refineDir,
     this.pauseSec = 0.8,
     this.farField = true,
     this.maxGainDb = 30,
@@ -104,6 +108,7 @@ class AsrWorker {
       StreamingAsr.initNative(cfg.nativeLibDir);
     }
     final asr = StreamingAsr.create(cfg.modelDir,
+        refineDir: cfg.refineDir,
         threads: cfg.threads, trailingSilence: cfg.pauseSec);
     final fe = FarFieldFrontEnd(enabled: cfg.farField, maxGainDb: cfg.maxGainDb);
     final inbox = ReceivePort();

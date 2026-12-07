@@ -132,6 +132,7 @@ class _HomePageState extends State<HomePage> {
       final pipe = await InterpPipeline.create(
         asr: AsrWorkerConfig(
           modelDir: '$_modelsDir/asr-zh-en',
+          refineDir: '$_modelsDir/sensevoice',
           pauseSec: s.pauseSec,
           farField: s.farField,
           maxGainDb: s.maxGainDb,

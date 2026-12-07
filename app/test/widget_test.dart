@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:classinterp/engine/asr.dart';
 import 'package:classinterp/engine/audio_front.dart';
 import 'package:classinterp/engine/translator.dart';
 import 'package:classinterp/engine/unigram.dart';
@@ -69,5 +70,15 @@ void main() {
   test('RoomClient.parse accepts bare IPs', () {
     expect(RoomClient.parse('192.168.1.20').toString(), 'http://192.168.1.20:8765');
     expect(RoomClient.parse('http://10.0.0.5:9000/').port, 9000);
+  });
+
+  test('two-pass keeps the draft when the second pass drops English words', () {
+    expect(StreamingAsr.pick('这是第一种第二种叫呃与 always always什么意思啊', '这是第一种。第二种叫呃与OSOS什么意思啊？'),
+        '这是第一种第二种叫呃与 always always什么意思啊');
+    expect(StreamingAsr.pick('the homework is due next friday so please submitted on time',
+        'The homework is due next Friday, so please submit it on time.'),
+        'The homework is due next Friday, so please submit it on time.');
+    expect(StreamingAsr.pick('请大家打开课本第三十五页', '请大家打开课本第35页。'), '请大家打开课本第35页。');
+    expect(StreamingAsr.pick('draft', ''), 'draft');
   });
 }
