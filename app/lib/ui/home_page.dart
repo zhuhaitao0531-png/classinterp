@@ -12,6 +12,7 @@ import '../engine/asr_worker.dart';
 import '../engine/model_store.dart';
 import '../engine/pipeline.dart';
 import '../engine/translator.dart';
+import '../room/discovery.dart';
 import '../room/room_client.dart';
 import '../room/room_server.dart';
 import 'settings_page.dart';
@@ -70,6 +71,9 @@ class _HomePageState extends State<HomePage> {
   final _clientOn = ValueNotifier<bool>(false);
   final _addr = TextEditingController();
   List<String> _recent = [];
+  RoomScanner? _scanner;
+  List<FoundRoom> _found = [];
+  bool _manual = false;
 
   // tts
   final _tts = FlutterTts();
@@ -94,8 +98,13 @@ class _HomePageState extends State<HomePage> {
       return;
     }
     _tts.awaitSpeakCompletion(true).catchError((_) => null);
-    SharedPreferences.getInstance().then((sp) =>
-        setState(() => _recent = sp.getStringList('recentRooms') ?? []));
+    SharedPreferences.getInstance().then((sp) {
+      if (!mounted) return;
+      setState(() => _recent = sp.getStringList('recentRooms') ?? []);
+      // Open straight into the mode used last time (student -> join, teacher -> host).
+      final last = Mode.values.where((m) => m.name == sp.getString('lastMode')).firstOrNull;
+      if (last != null && last != Mode.solo) _setMode(last);
+    });
     _prepare();
   }
 
@@ -223,6 +232,12 @@ class _HomePageState extends State<HomePage> {
       await _client?.close();
       _client = null;
       _clientOn.value = false;
+      _scanner?.stop();
+      _scanner = null;
+      _found = [];
+    }
+    if (widget.previewSegments == null) {
+      SharedPreferences.getInstance().then((sp) => sp.setString('lastMode', m.name));
     }
     setState(() {
       _mode = m;
@@ -243,6 +258,24 @@ class _HomePageState extends State<HomePage> {
         _toast('无法开启课堂广播：$e');
       }
     }
+    if (m == Mode.join) await _startScan();
+  }
+
+  Future<void> _startScan() async {
+    final sc = RoomScanner();
+    try {
+      await sc.start();
+    } catch (_) {
+      setState(() => _manual = true); // port busy / no network: fall back to typing
+      return;
+    }
+    _scanner = sc;
+    sc.rooms.listen((rooms) {
+      if (!mounted) return;
+      setState(() => _found = rooms);
+      // Exactly one classroom nearby and not connected yet: just join it.
+      if (_client == null && rooms.length == 1) _join(rooms.first.address);
+    });
   }
 
   Future<void> _join([String? addr]) async {
@@ -275,6 +308,7 @@ class _HomePageState extends State<HomePage> {
     _pipe?.dispose();
     _server?.stop();
     _client?.close();
+    _scanner?.stop();
     _tts.stop();
     _changes.close();
     super.dispose();
@@ -478,8 +512,8 @@ class _HomePageState extends State<HomePage> {
     final cs = Theme.of(context).colorScheme;
     final (icon, title, sub) = switch (_mode) {
       Mode.solo => (Icons.graphic_eq_rounded, '点击下方按钮开始同传', '中英文可以混着说，自动识别翻译方向\n坐在后排时，在设置里打开“远场增强”'),
-      Mode.host => (Icons.podcasts_rounded, '讲台模式', '把设备放在讲台或用领夹麦近距离收音\n学生扫二维码，在手机上看实时双语字幕'),
-      Mode.join => (Icons.headphones_rounded, '加入课堂', '扫描讲台二维码，或输入讲台设备地址\n手机和讲台需在同一个 Wi-Fi'),
+      Mode.host => (Icons.podcasts_rounded, '讲台模式', '把设备放在讲台或用领夹麦近距离收音\n学生打开 App 选“加入课堂”自动连上；没装 App 的扫码看'),
+      Mode.join => (Icons.headphones_rounded, '加入课堂', '和讲台连同一个 Wi-Fi，打开即自动连上\n不用扫码，也不用输地址'),
     };
     return Center(
       child: SingleChildScrollView(
@@ -596,7 +630,7 @@ class _HomePageState extends State<HomePage> {
         Text('房间 ${_server?.code ?? '4321'}',
             style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: 1)),
         const SizedBox(height: 2),
-        Text('学生扫码，即可在手机上看字幕', style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
+        Text('学生打开 App 自动连上；没装 App 的扫码用浏览器看', textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
         const SizedBox(height: 8),
         ValueListenableBuilder<int>(
           valueListenable: _listeners,
@@ -627,6 +661,36 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  Widget _nearby() {
+    final joined = _client?.base;
+    if (_found.isEmpty) {
+      return Row(children: [
+        const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+        const SizedBox(width: 10),
+        const Expanded(child: Text('正在寻找附近的课堂…', style: TextStyle(fontSize: 14))),
+        TextButton(
+          onPressed: () => setState(() => _manual = !_manual),
+          child: Text(_manual ? '收起' : '手动输入'),
+        ),
+      ]);
+    }
+    return Column(children: [
+      for (final r in _found)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: CircleAvatar(
+            backgroundColor: AppColors.accent.withValues(alpha: .15),
+            child: const Icon(Icons.podcasts_rounded, color: AppColors.accent),
+          ),
+          title: Text('课堂 ${r.code}', style: const TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: Text(r.name.isEmpty ? r.ip : '${r.name} · ${r.ip}'),
+          trailing: joined != null && joined.host == r.ip && joined.port == r.port
+              ? const Chip(label: Text('已加入'), visualDensity: VisualDensity.compact)
+              : FilledButton.tonal(onPressed: () => _join(r.address), child: const Text('加入')),
+        ),
+    ]);
+  }
+
   Widget _joinCard() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -634,6 +698,9 @@ class _HomePageState extends State<HomePage> {
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            _nearby(),
+            if (_manual || _found.isEmpty && _client == null && _recent.isNotEmpty) ...[
+            const SizedBox(height: 10),
             Row(children: [
               Expanded(
                 child: TextField(
@@ -657,6 +724,7 @@ class _HomePageState extends State<HomePage> {
                 child: Text(_client == null ? '加入' : '重连'),
               ),
             ]),
+            ],
             if (_client != null || _recent.isNotEmpty) const SizedBox(height: 10),
             Row(children: [
               if (_client != null)

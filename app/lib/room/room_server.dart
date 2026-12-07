@@ -13,12 +13,14 @@ import 'package:shelf_web_socket/shelf_web_socket.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../engine/pipeline.dart';
+import 'discovery.dart';
 import 'listener_page.dart';
 
 class RoomServer {
   final int port;
   final String code;
   HttpServer? _server;
+  RoomBeacon? _beacon;
   final Set<WebSocketChannel> _clients = {};
   final List<Segment> Function() history;
   int get listeners => _clients.length;
@@ -68,6 +70,10 @@ class RoomServer {
 
     _server = await io.serve(handler, InternetAddress.anyIPv4, port,
         shared: true);
+    try {
+      _beacon = RoomBeacon(code: code, port: port, name: Platform.localHostname);
+      await _beacon!.start();
+    } catch (_) {} // discovery is best effort; QR / address still work
     final ip = await lanIp();
     return 'http://$ip:$port/';
   }
@@ -85,6 +91,8 @@ class RoomServer {
   }
 
   Future<void> stop() async {
+    _beacon?.stop();
+    _beacon = null;
     // Copy first: closing a sink fires onDone, which removes it from _clients.
     final all = _clients.toList();
     _clients.clear();
