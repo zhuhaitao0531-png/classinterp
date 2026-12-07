@@ -1,0 +1,5 @@
+# large / downloaded material — fetched by app/tool/fetch_models.sh in CI
+/models/
+/third_party/
+/app/assets/models/
+.DS_Store
