@@ -12,7 +12,8 @@ import numpy as np
 import sherpa_onnx
 import soundfile as sf
 
-HERE = Path(__file__).parent
+import os
+HERE = Path(os.environ.get('EVAL_DIR', Path(__file__).parent))
 kind, mdir = sys.argv[1], Path(sys.argv[2])
 method = sys.argv[3] if len(sys.argv) > 3 else 'greedy_search'
 
@@ -46,7 +47,12 @@ def norm_zh(s):
     return [c for c in re.sub(r'[^\w]', '', s.lower())]
 
 
-if kind == 'sensevoice':
+if kind == 'funasrnano':
+    rec = sherpa_onnx.OfflineRecognizer.from_funasr_nano(
+        encoder_adaptor=str(mdir / 'encoder_adaptor.int8.onnx'), llm=str(mdir / 'llm.int8.onnx'),
+        embedding=str(mdir / 'embedding.int8.onnx'), tokenizer=str(mdir / 'Qwen3-0.6B'),
+        num_threads=4, itn=True)
+elif kind == 'sensevoice':
     rec = sherpa_onnx.OfflineRecognizer.from_sense_voice(
         model=first('model*.onnx'), tokens=str(mdir / 'tokens.txt'),
         num_threads=2, use_itn=True, language='auto')
@@ -66,7 +72,7 @@ for line in (HERE / 'ref.tsv').read_text(encoding='utf-8-sig').splitlines():
     name, ref = line.split('\t')
     audio, sr = sf.read(HERE / f'{name}.wav', dtype='float32')
     t0 = time.time()
-    if kind == 'sensevoice':
+    if kind in ('sensevoice', 'funasrnano'):
         st = rec.create_stream()
         st.accept_waveform(sr, audio)
         rec.decode_stream(st)
@@ -81,7 +87,7 @@ for line in (HERE / 'ref.tsv').read_text(encoding='utf-8-sig').splitlines():
         hyp = rec.get_result(st)
     t_cpu += time.time() - t0
     t_audio += len(audio) / sr
-    lang = name[:2]
+    lang = 'en' if 'en' in name.split('_')[-1][:2] or name.startswith('en') else 'zh'
     f = norm_en if lang == 'en' else norm_zh
     r, h = f(ref), f(hyp)
     e = edit(r, h)

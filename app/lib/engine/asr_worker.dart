@@ -130,8 +130,9 @@ class AsrWorker {
           lastLevelAt = sw.elapsedMilliseconds;
           out.send((fe.lastRms * 5).clamp(0.0, 1.0).toDouble());
         }
-        final u = asr.accept(y);
-        if (u != null) out.send([u.text, u.isFinal]);
+        for (final u in asr.accept(y)) {
+          out.send([u.text, u.isFinal]);
+        }
       } else if (m == 'reset') {
         fe.reset();
       } else if (m == 'flush') {

@@ -81,4 +81,5 @@ void main() {
     expect(StreamingAsr.pick('请大家打开课本第三十五页', '请大家打开课本第35页。'), '请大家打开课本第35页。');
     expect(StreamingAsr.pick('draft', ''), 'draft');
   });
+
 }

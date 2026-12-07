@@ -5,4 +5,5 @@ $env:PATH = (Join-Path $dll.FullName 'windows\x64') + ';' + $env:PATH
 $env:SHERPA_TEST = '1'
 $env:SHERPA_LIB_DIR = Join-Path $dll.FullName 'windows\x64'
 Set-Location (Join-Path $PSScriptRoot '..')
-flutter test --no-pub test/asr_worker_test.dart
+if (-not $args) { $args = @("test/asr_worker_test.dart") }
+flutter test --no-pub @args
