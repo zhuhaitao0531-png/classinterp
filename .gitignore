@@ -3,3 +3,5 @@
 /third_party/
 /app/assets/models/
 .DS_Store
+/dist/
+/app/android/.kotlin/
