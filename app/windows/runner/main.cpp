@@ -27,7 +27,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1180, 780);
-  // "课堂同传" written as escapes so the source stays ASCII for MSVC.
+  // App name (ClassInterp, in Chinese) as escapes: MSVC reads source in the
+  // system code page, so non-ASCII literals turn into mojibake.
   if (!window.Create(L"课堂同传", origin, size)) {
     return EXIT_FAILURE;
   }
