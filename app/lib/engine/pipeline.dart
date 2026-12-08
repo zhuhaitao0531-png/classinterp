@@ -7,6 +7,7 @@ import 'package:record/record.dart';
 
 import 'asr.dart';
 import 'asr_worker.dart';
+import 'reviser.dart';
 import 'translator.dart';
 
 class Segment {
@@ -16,6 +17,7 @@ class Segment {
   Lang lang;
   bool isFinal; // ASR finished this sentence
   bool tgtFinal; // translation is for the final text
+  bool revised = false; // checked by the high-accuracy model
   final DateTime t0;
   Segment(this.id, this.src, this.lang)
       : tgt = '',
@@ -30,6 +32,7 @@ class Segment {
         'lang': lang.name,
         'final': isFinal,
         'tgtFinal': tgtFinal,
+        'revised': revised,
         'ts': t0.millisecondsSinceEpoch,
       };
 
@@ -39,6 +42,7 @@ class Segment {
     s.tgt = j['tgt'] as String? ?? '';
     s.isFinal = j['final'] == true;
     s.tgtFinal = j['tgtFinal'] == true;
+    s.revised = j['revised'] == true;
     return s;
   }
 }
@@ -48,6 +52,9 @@ enum Direction { auto, zh2en, en2zh }
 class InterpPipeline {
   final AsrWorker asr;
   final Translator translator;
+
+  /// Optional high-accuracy second opinion on finished sentences (computers).
+  final Reviser? reviser;
   Direction direction;
   Duration provisionalEvery;
 
@@ -70,7 +77,8 @@ class InterpPipeline {
   DateTime _lastProvisional = DateTime.fromMillisecondsSinceEpoch(0);
   bool get running => _sub != null;
 
-  InterpPipeline._(this.asr, this.translator, this.direction, this.provisionalEvery) {
+  InterpPipeline._(
+      this.asr, this.translator, this.direction, this.provisionalEvery, this.reviser) {
     _asrSub = asr.updates.listen(_onAsr);
   }
 
@@ -80,8 +88,10 @@ class InterpPipeline {
     required Translator translator,
     Direction direction = Direction.auto,
     Duration provisionalEvery = const Duration(milliseconds: 700),
+    Reviser? reviser,
   }) async =>
-      InterpPipeline._(await AsrWorker.spawn(asr), translator, direction, provisionalEvery);
+      InterpPipeline._(
+          await AsrWorker.spawn(asr), translator, direction, provisionalEvery, reviser);
 
   Future<List<InputDevice>> inputDevices() => _recorder.listInputDevices();
 
@@ -135,9 +145,27 @@ class InterpPipeline {
       seg.isFinal = true;
       _open = null;
       _finalQueue.add(seg);
+      if (reviser != null && u.audio != null) _revise(seg, u.audio!);
     }
     _updates.add(seg);
     _pump();
+  }
+
+  void _revise(Segment seg, Float32List audio) {
+    reviser!.revise(audio).then((better) {
+      if (better == null || better.isEmpty || _updates.isClosed) return;
+      if (!history.contains(seg)) return; // cleared meanwhile
+      final pick = StreamingAsr.pick(seg.src, better);
+      seg.revised = true;
+      if (pick != seg.src) {
+        seg.src = pick;
+        seg.lang = _langFor(pick);
+        seg.tgtFinal = false;
+        _finalQueue.add(seg); // translate the corrected sentence again
+      }
+      _updates.add(seg);
+      _pump();
+    });
   }
 
   /// Final sentences first; otherwise a throttled provisional translation of
@@ -191,5 +219,6 @@ class InterpPipeline {
     await _updates.close();
     await asr.dispose();
     await translator.close();
+    await reviser?.dispose();
   }
 }

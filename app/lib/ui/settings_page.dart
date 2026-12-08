@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_settings.dart';
+import '../engine/model_store.dart';
 import '../engine/pipeline.dart';
+import '../engine/reviser.dart';
 
 class SettingsPage extends StatefulWidget {
   final AppSettings settings;
@@ -15,6 +17,8 @@ class _SettingsPageState extends State<SettingsPage> {
   late final _url = TextEditingController(text: s.cloud.baseUrl);
   late final _key = TextEditingController(text: s.cloud.apiKey);
   late final _model = TextEditingController(text: s.cloud.model);
+  late final _terms = TextEditingController(text: s.terms);
+  final _hasNano = Reviser.available(ModelStore.nanoDir());
 
   void _set(VoidCallback f) {
     setState(f);
@@ -27,6 +31,7 @@ class _SettingsPageState extends State<SettingsPage> {
       ..baseUrl = _url.text.trim()
       ..apiKey = _key.text.trim()
       ..model = _model.text.trim();
+    s.terms = _terms.text.trim();
     s.save();
     super.dispose();
   }
@@ -96,6 +101,31 @@ class _SettingsPageState extends State<SettingsPage> {
             const Text('越短越"同声"，越长句子越完整'),
           ]),
         ),
+        if (_hasNano) ...[
+          const Divider(height: 32),
+          Text('识别精度', style: h),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('高精度识别'),
+            subtitle: const Text('每句话说完后，用大模型再听一遍并自动修正（约晚 1~3 秒）。对各地口音、嘈杂教室和专业术语明显更准'),
+            value: s.hiAccuracy,
+            onChanged: (v) => _set(() => s.hiAccuracy = v),
+          ),
+          if (s.hiAccuracy)
+            TextField(
+              controller: _terms,
+              onChanged: (v) => s.terms = v.trim(),
+              minLines: 2,
+              maxLines: 5,
+              decoration: const InputDecoration(
+                labelText: '课程术语（可选）',
+                hintText: '本课的专有名词、人名、英文术语，用逗号或换行分隔。'
+                    '例如：梯度下降, backpropagation, 孙膑',
+                hintMaxLines: 3,
+                border: OutlineInputBorder(),
+              ),
+            ),
+        ],
         const Divider(height: 32),
         Text('翻译引擎', style: h),
         SwitchListTile(

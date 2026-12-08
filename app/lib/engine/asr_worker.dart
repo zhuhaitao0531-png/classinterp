@@ -19,6 +19,9 @@ class AsrWorkerConfig {
   final double maxGainDb;
   final int threads;
 
+  /// Send each finished sentence's audio along (for the accurate reviser).
+  final bool sendAudio;
+
   /// Tests only: directory holding the sherpa-onnx + onnxruntime native libs.
   /// Windows 11 ships an old onnxruntime.dll in System32 that wins the DLL
   /// search for test runners; preloading by full path avoids it. Installed
@@ -32,6 +35,7 @@ class AsrWorkerConfig {
     this.farField = true,
     this.maxGainDb = 30,
     this.threads = 2,
+    this.sendAudio = false,
   });
 }
 
@@ -49,10 +53,15 @@ class AsrWorker {
     _sub = rest.listen((m) {
       if (m is double) {
         _level.add(m);
-      } else if (m is List && m.length == 2) {
-        _updates.add(AsrUpdate(m[0] as String, m[1] as bool));
+      } else if (m is List && m.length >= 2) {
+        final a = m.length > 2 && m[2] is TransferableTypedData
+            ? (m[2] as TransferableTypedData).materialize().asFloat32List()
+            : null;
+        _updates.add(AsrUpdate(m[0] as String, m[1] as bool, a));
       } else if (m is _Flushed) {
-        _flush?.complete(m.text == null ? null : AsrUpdate(m.text!, true));
+        _flush?.complete(m.text == null
+            ? null
+            : AsrUpdate(m.text!, true, m.audio?.materialize().asFloat32List()));
         _flush = null;
       }
     });
@@ -109,7 +118,8 @@ class AsrWorker {
     }
     final asr = StreamingAsr.create(cfg.modelDir,
         refineDir: cfg.refineDir,
-        threads: cfg.threads, trailingSilence: cfg.pauseSec);
+        threads: cfg.threads, trailingSilence: cfg.pauseSec)
+      ..keepAudio = cfg.sendAudio;
     final fe = FarFieldFrontEnd(enabled: cfg.farField, maxGainDb: cfg.maxGainDb);
     final inbox = ReceivePort();
     out.send(inbox.sendPort);
@@ -131,12 +141,13 @@ class AsrWorker {
           out.send((fe.lastRms * 5).clamp(0.0, 1.0).toDouble());
         }
         for (final u in asr.accept(y)) {
-          out.send([u.text, u.isFinal]);
+          out.send([u.text, u.isFinal, if (u.audio != null) _tt(u.audio!)]);
         }
       } else if (m == 'reset') {
         fe.reset();
       } else if (m == 'flush') {
-        out.send(_Flushed(asr.flush()?.text));
+        final u = asr.flush();
+        out.send(_Flushed(u?.text, u?.audio == null ? null : _tt(u!.audio!)));
       } else if (m == 'stop') {
         asr.free();
         inbox.close();
@@ -145,7 +156,11 @@ class AsrWorker {
   }
 }
 
+TransferableTypedData _tt(Float32List a) =>
+    TransferableTypedData.fromList([a.buffer.asUint8List(a.offsetInBytes, a.lengthInBytes)]);
+
 class _Flushed {
   final String? text;
-  const _Flushed(this.text);
+  final TransferableTypedData? audio;
+  const _Flushed(this.text, [this.audio]);
 }

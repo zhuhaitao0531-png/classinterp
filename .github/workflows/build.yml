@@ -53,6 +53,10 @@ jobs:
       - uses: actions/cache@v4
         with: { path: app/assets/models, key: models-v2 }
       - run: bash tool/fetch_models.sh
+      - uses: actions/cache@v4
+        with: { path: app/nano-model, key: nano-v1 }
+      - run: bash tool/fetch_nano.sh
+        shell: bash
       - run: flutter build macos --release
       - name: Verify both CPU architectures
         run: |
@@ -62,6 +66,10 @@ jobs:
       - name: Package DMG (unsigned)
         run: |
           mkdir dmg && cp -R build/macos/Build/Products/Release/classinterp.app "dmg/课堂同传.app"
+          mkdir -p "dmg/课堂同传.app/Contents/Resources/models"
+          cp -R nano-model "dmg/课堂同传.app/Contents/Resources/models/funasr-nano"
+          # Adding files breaks the ad-hoc signature seal; re-sign (still unsigned for Gatekeeper).
+          codesign --force --deep --sign - "dmg/课堂同传.app"
           ln -s /Applications dmg/Applications
           hdiutil create -volname "课堂同传" -srcfolder dmg -ov -format UDZO ClassInterp-macOS-universal.dmg
       - uses: actions/upload-artifact@v4
@@ -79,7 +87,14 @@ jobs:
         with: { path: app/assets/models, key: models-v2 }
       - run: bash tool/fetch_models.sh
         shell: bash
+      - uses: actions/cache@v4
+        with: { path: app/nano-model, key: nano-v1 }
+      - run: bash tool/fetch_nano.sh
+        shell: bash
       - run: flutter build windows --release
+      - name: Add the high-accuracy model next to the exe
+        shell: bash
+        run: mkdir -p build/windows/x64/runner/Release/models && cp -R nano-model build/windows/x64/runner/Release/models/funasr-nano
       - run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath ClassInterp-windows-x64.zip
         shell: pwsh
       - uses: actions/upload-artifact@v4

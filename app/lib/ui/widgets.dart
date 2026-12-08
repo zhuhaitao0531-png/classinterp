@@ -87,6 +87,13 @@ class CaptionTile extends StatelessWidget {
                   letterSpacing: .5,
                   fontWeight: FontWeight.w600,
                   color: cs.primary)),
+          if (seg.revised) ...[
+            const SizedBox(width: 6),
+            Tooltip(
+              message: '已由高精度模型校对',
+              child: Icon(Icons.verified_rounded, size: 13, color: cs.primary.withValues(alpha: .7)),
+            ),
+          ],
           const Spacer(),
           if (live) const _LiveDot(),
         ]),

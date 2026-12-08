@@ -2,6 +2,8 @@
 // first launch (native engines need real file paths).
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -22,6 +24,26 @@ class ModelStore {
     'mt-en-zh/decoder_model_merged_quantized.onnx',
     'mt-en-zh/tokenizer.json',
   ];
+
+  /// The high-accuracy model ships next to the app on computers only (too
+  /// big for phones): Windows `<exe dir>/models/funasr-nano`, macOS
+  /// `ClassInterp.app/Contents/Resources/models/funasr-nano`.
+  /// `CLASSINTERP_NANO_DIR` overrides it (development).
+  static String? nanoDir() {
+    final env = Platform.environment['CLASSINTERP_NANO_DIR'];
+    if (env != null && env.isNotEmpty) return env;
+    if (!(Platform.isWindows || Platform.isMacOS || Platform.isLinux)) return null;
+    return nanoDirFor(Platform.resolvedExecutable, Platform.operatingSystem);
+  }
+
+  @visibleForTesting
+  static String nanoDirFor(String exe, String os) {
+    final c = p.Context(style: os == 'windows' ? p.Style.windows : p.Style.posix);
+    final dir = c.dirname(exe);
+    return os == 'macos'
+        ? c.normalize(c.join(dir, '..', 'Resources', 'models', 'funasr-nano'))
+        : c.join(dir, 'models', 'funasr-nano');
+  }
 
   /// Returns the models root directory, unpacking as needed.
   /// [onProgress] gets (done, total).

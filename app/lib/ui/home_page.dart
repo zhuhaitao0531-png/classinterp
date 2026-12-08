@@ -11,6 +11,7 @@ import '../app_settings.dart';
 import '../engine/asr_worker.dart';
 import '../engine/model_store.dart';
 import '../engine/pipeline.dart';
+import '../engine/reviser.dart';
 import '../engine/translator.dart';
 import '../room/discovery.dart';
 import '../room/room_client.dart';
@@ -129,6 +130,16 @@ class _HomePageState extends State<HomePage> {
   Future<InterpPipeline> _ensurePipeline() {
     if (_pipe != null) return Future.value(_pipe);
     return _pipeLoading ??= () async {
+      Reviser? reviser;
+      final nano = ModelStore.nanoDir();
+      if (s.hiAccuracy && Reviser.available(nano)) {
+        try {
+          reviser = await Reviser.spawn(
+              ReviserConfig(modelDir: nano!, hotwords: Reviser.normalizeTerms(s.terms)));
+        } catch (_) {
+          reviser = null; // fall back to the standard path
+        }
+      }
       final pipe = await InterpPipeline.create(
         asr: AsrWorkerConfig(
           modelDir: '$_modelsDir/asr-zh-en',
@@ -136,9 +147,11 @@ class _HomePageState extends State<HomePage> {
           pauseSec: s.pauseSec,
           farField: s.farField,
           maxGainDb: s.maxGainDb,
+          sendAudio: reviser != null,
         ),
         translator: _buildTranslator(),
         direction: s.direction,
+        reviser: reviser,
       );
       _segSub = pipe.updates.listen(_onSegment);
       _lvlSub = pipe.level.listen((v) => _level.value = v);
@@ -453,10 +466,12 @@ class _HomePageState extends State<HomePage> {
       ));
 
   Future<void> _openSettings() async {
-    final before = '${s.pauseSec}|${s.farField}|${s.maxGainDb}|${s.useCloud}|${s.cloud.toJson()}';
+    String key() => '${s.pauseSec}|${s.farField}|${s.maxGainDb}|${s.useCloud}|${s.cloud.toJson()}'
+        '|${s.hiAccuracy}|${s.terms}';
+    final before = key();
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => SettingsPage(settings: s)));
     widget.onThemeChanged();
-    final after = '${s.pauseSec}|${s.farField}|${s.maxGainDb}|${s.useCloud}|${s.cloud.toJson()}';
+    final after = key();
     if (before != after && !_running) await _resetPipeline();
     setState(() {});
   }

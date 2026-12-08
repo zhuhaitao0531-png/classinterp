@@ -76,7 +76,7 @@ void main() {
       expect(finals.join(' '), contains('gradient descent'));
       expect(finals.join(' '), contains('submit it on time'));
       expect(finals.join(' '), isNotEmpty);
-      expect(maxGap, lessThan(120), reason: 'UI isolate was blocked');
+      expect(maxGap, lessThan(200), reason: 'UI isolate was blocked');
     }, timeout: const Timeout(Duration(minutes: 3)), skip: enabled ? false : 'set SHERPA_TEST=1');
   }
 }

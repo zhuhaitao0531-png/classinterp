@@ -12,7 +12,11 @@ import 'package:sherpa_onnx/sherpa_onnx.dart' as so;
 class AsrUpdate {
   final String text;
   final bool isFinal;
-  const AsrUpdate(this.text, this.isFinal);
+
+  /// For finished sentences (when requested): their audio, so a slower,
+  /// more accurate model can re-read them later.
+  final Float32List? audio;
+  const AsrUpdate(this.text, this.isFinal, [this.audio]);
 }
 
 class StreamingAsr {
@@ -26,6 +30,18 @@ class StreamingAsr {
   static bool _bindingsReady = false;
 
   StreamingAsr._(this._rec, this._stream, this._refiner);
+
+  /// Attach each finished sentence's audio to its update (for the reviser).
+  bool keepAudio = false;
+
+  /// Audio of the open clause from [from] samples (after the context) on.
+  Float32List? _audio([int? end]) {
+    if (!keepAudio || _bufLen == 0) return null;
+    final all = _joined(0);
+    final s = (_ctxSec * 16000).round().clamp(0, all.length);
+    final e = (end ?? all.length).clamp(s, all.length);
+    return Float32List.fromList(Float32List.sublistView(all, s, e));
+  }
 
   /// Load the native library from [dir] (null = platform default).
   static void initNative([String? dir]) {
@@ -117,8 +133,9 @@ class StreamingAsr {
     if (_rec.isEndpoint(_stream)) {
       _rec.reset(_stream);
       final fin = draft.isEmpty && _zCutSec <= 0 ? '' : _refine(draft);
+      final audio = fin.isEmpty ? null : _audio();
       _clearBuf();
-      if (fin.isNotEmpty) out.add(AsrUpdate(fin, true));
+      if (fin.isNotEmpty) out.add(AsrUpdate(fin, true, audio));
       return out;
     }
     if (_refiner != null &&
@@ -178,8 +195,9 @@ class StreamingAsr {
     // Punctuation is emitted right at the end of the clause; cutting just
     // after it (never past the next word) keeps the next word whole.
     final cutSec = min(ts[cut] + 0.04, (ts[cut] + ts[cut + 1]) / 2);
-    out.add(AsrUpdate(clause, true));
-    _keepFrom(((cutSec + _ctxSec) * 16000).round());
+    final cutSample = ((cutSec + _ctxSec) * 16000).round();
+    out.add(AsrUpdate(clause, true, _audio(cutSample)));
+    _keepFrom(cutSample);
     _svText = tidy(toks.sublist(cut + 1).join());
     _zAt = '';
     _lastPartial = '';
@@ -274,10 +292,11 @@ class StreamingAsr {
     _drain();
     var text = _draft();
     if (text.isNotEmpty || _zCutSec > 0) text = _refine(text);
+    final audio = text.isEmpty ? null : _audio();
     _clearBuf();
     _stream.free();
     _stream = _rec.createStream();
-    return text.isEmpty ? null : AsrUpdate(text, true);
+    return text.isEmpty ? null : AsrUpdate(text, true, audio);
   }
 
   void _clearBuf() {

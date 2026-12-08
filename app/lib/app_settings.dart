@@ -18,6 +18,8 @@ class AppSettings {
   bool useCloud = false;
   CloudConfig cloud = CloudConfig();
   bool dark = true;
+  bool hiAccuracy = true; // computers with the Fun-ASR-Nano model
+  String terms = ''; // course terms for the high-accuracy model
 
   static Future<AppSettings> load() async {
     final sp = await SharedPreferences.getInstance();
@@ -36,6 +38,8 @@ class AppSettings {
       s.useCloud = j['useCloud'] == true;
       s.cloud = CloudConfig.fromJson(Map<String, dynamic>.from(j['cloud'] ?? {}));
       s.dark = j['dark'] != false;
+      s.hiAccuracy = j['hiAccuracy'] != false;
+      s.terms = j['terms'] as String? ?? '';
     } catch (_) {}
     return s;
   }
@@ -55,6 +59,8 @@ class AppSettings {
           'useCloud': useCloud,
           'cloud': cloud.toJson(),
           'dark': dark,
+          'hiAccuracy': hiAccuracy,
+          'terms': terms,
         }));
   }
 }
